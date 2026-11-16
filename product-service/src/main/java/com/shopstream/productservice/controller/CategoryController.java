@@ -3,6 +3,7 @@ package com.shopstream.productservice.controller;
 import com.shopstream.productservice.dto.CreateCategoryRequest;
 import com.shopstream.productservice.model.Category;
 import com.shopstream.productservice.service.CategoryService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -30,7 +31,6 @@ public class CategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Category createCategory(@RequestBody CreateCategoryRequest request) {
-        return categoryService.createCategory(request);
+    public Category createCategory(@Valid @RequestBody CreateCategoryRequest request) {        return categoryService.createCategory(request);
     }
 }

@@ -1,6 +1,6 @@
 package com.shopstream.productservice.service;
 
-import com.shopstream.productservice.dto.CreateProductRequest;
+import com.shopstream.productservice.dto.ProductRequest;
 import com.shopstream.productservice.dto.ProductResponse;
 import com.shopstream.productservice.exception.InvalidCategoryException;
 import com.shopstream.productservice.exception.ProductNotFoundException;
@@ -39,10 +39,28 @@ public class ProductService {
     }
 
     @Transactional
-    public ProductResponse createProduct(CreateProductRequest request) {
+    public ProductResponse createProduct(ProductRequest request) {
         Category category = categoryRepository.findById(request.categoryId())
                 .orElseThrow(() -> new InvalidCategoryException(request.categoryId()));
         Product product = new Product(request.name(), request.description(), request.price(), category);
         return ProductResponse.from(productRepository.save(product));
+    }
+
+    @Transactional
+    public ProductResponse updateProduct(Long id, ProductRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+        Category category = categoryRepository.findById(request.categoryId())
+                .orElseThrow(() -> new InvalidCategoryException(request.categoryId()));
+        product.update(request.name(), request.description(), request.price(), category);
+        return ProductResponse.from(product);
+    }
+
+    @Transactional
+    public void deleteProduct(Long id) {
+        if (!productRepository.existsById(id)) {
+            throw new ProductNotFoundException(id);
+        }
+        productRepository.deleteById(id);
     }
 }
