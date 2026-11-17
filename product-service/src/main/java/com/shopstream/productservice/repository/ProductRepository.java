@@ -11,6 +11,8 @@ import java.util.Optional;
 
 public interface ProductRepository extends JpaRepository<Product, Long> {
 
+    boolean existsByCategoryId(Long categoryId);
+
     @Override
     @EntityGraph(attributePaths = "category")
     List<Product> findAll();

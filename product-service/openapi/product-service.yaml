@@ -1,0 +1,483 @@
+openapi: 3.1.0
+info:
+  title: ShopStream Product Service API
+  description: |
+    Products and categories for the ShopStream platform.
+
+    ## Errors
+    Every error response has the `ApiError` shape. Branch on its `code`, not on `message`.
+    Unknown URLs (404) and wrong HTTP methods (405) use it too.
+
+    | code | status | meaning |
+    |---|---|---|
+    | `VALIDATION_FAILED` | 400 | Body failed validation; see `fieldErrors` |
+    | `MALFORMED_JSON` | 400 | Body is missing or not parseable JSON |
+    | `INVALID_SORT_FIELD` | 400 | `sort` names a field that cannot be sorted on |
+    | `INVALID_PARAMETER` | 400 | A path or query parameter has the wrong type |
+    | `INVALID_CATEGORY` | 400 | `categoryId` does not exist |
+    | `RESOURCE_NOT_FOUND` | 404 | The product or category does not exist |
+    | `ENDPOINT_NOT_FOUND` | 404 | No such URL |
+    | `METHOD_NOT_ALLOWED` | 405 | URL exists but not for this HTTP method |
+    | `UNSUPPORTED_MEDIA_TYPE` | 415 | Body must be `application/json` |
+    | `CATEGORY_ALREADY_EXISTS` | 409 | A category with this name exists |
+    | `CATEGORY_IN_USE` | 409 | Category still has products, so it cannot be deleted |
+    | `DATA_CONFLICT` | 409 | Rare fallback for other database conflicts |
+    | `INTERNAL_ERROR` | 500 | Unexpected server error; details are only in the server log |
+  version: v1
+servers:
+- url: http://localhost:8080
+  description: Generated server url
+tags:
+- name: Products
+  description: "Create, read, update and delete products"
+- name: Categories
+  description: Product categories
+paths:
+  /products/{id}:
+    get:
+      tags:
+      - Products
+      summary: Get a product by id
+      operationId: getProduct
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: The product
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "400":
+          description: Path parameter has the wrong type (e.g. a non-numeric id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    put:
+      tags:
+      - Products
+      summary: Update a product
+      operationId: updateProduct
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+        required: true
+      responses:
+        "200":
+          description: Product updated
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: "Validation failed, malformed JSON, unknown category or non-numeric\
+            \ id"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Content type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      tags:
+      - Products
+      summary: Delete a product
+      operationId: deleteProduct
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Product deleted
+        "404":
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "400":
+          description: Path parameter has the wrong type (e.g. a non-numeric id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /products:
+    get:
+      tags:
+      - Products
+      summary: "List products (paged, sortable)"
+      operationId: getProducts
+      parameters:
+      - name: page
+        in: query
+        description: Zero-based page index (0..N)
+        required: false
+        schema:
+          type: integer
+          default: 0
+          minimum: 0
+      - name: size
+        in: query
+        description: The size of the page to be returned
+        required: false
+        schema:
+          type: integer
+          default: 10
+          minimum: 1
+      - name: sort
+        in: query
+        description: "Sorting criteria in the format: property,(asc|desc). Default\
+          \ sort order is ascending. Multiple sort criteria are supported."
+        required: false
+        schema:
+          type: array
+          default:
+          - "id,ASC"
+          items:
+            type: string
+      responses:
+        "200":
+          description: A page of products
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductPage"
+        "400":
+          description: "Unsupported sort field (allowed: id, name, price)"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      tags:
+      - Products
+      summary: Create a product
+      operationId: createProduct
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductRequest"
+        required: true
+      responses:
+        "201":
+          description: Product created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ProductResponse"
+        "400":
+          description: "Validation failed, malformed JSON or unknown category"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Content type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /categories:
+    get:
+      tags:
+      - Categories
+      summary: List all categories
+      operationId: getCategories
+      responses:
+        "200":
+          description: All categories
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Category"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      tags:
+      - Categories
+      summary: Create a category
+      operationId: createCategory
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCategoryRequest"
+        required: true
+      responses:
+        "201":
+          description: Category created
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/Category"
+        "400":
+          description: Validation failed or malformed JSON
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Category name already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "415":
+          description: Content type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /categories/{id}:
+    delete:
+      tags:
+      - Categories
+      summary: Delete a category
+      operationId: deleteCategory
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Category deleted
+        "404":
+          description: Category not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Category is still used by products
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "400":
+          description: Path parameter has the wrong type (e.g. a non-numeric id)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "405":
+          description: HTTP method not supported for this URL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+components:
+  schemas:
+    ProductRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Wireless Mouse
+          maxLength: 100
+          minLength: 0
+        description:
+          type: string
+          example: Ergonomic 2.4GHz wireless mouse
+          maxLength: 255
+          minLength: 0
+        price:
+          type: number
+          example: 29.99
+          exclusiveMinimum: 0
+        categoryId:
+          type: integer
+          format: int64
+          example: 1
+      required:
+      - categoryId
+      - name
+      - price
+    ApiError:
+      type: object
+      description: Error body returned by every failing request
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+          description: When the error was produced (UTC)
+          example: 2026-11-17T07:06:13.577Z
+        status:
+          type: integer
+          format: int32
+          description: HTTP status code
+          example: 404
+        error:
+          type: string
+          description: HTTP reason phrase
+          example: Not Found
+        code:
+          type: string
+          description: "Stable machine-readable error code; branch on this, not on\
+            \ the message"
+          enum:
+          - VALIDATION_FAILED
+          - MALFORMED_JSON
+          - INVALID_SORT_FIELD
+          - INVALID_PARAMETER
+          - INVALID_CATEGORY
+          - RESOURCE_NOT_FOUND
+          - CATEGORY_ALREADY_EXISTS
+          - CATEGORY_IN_USE
+          - DATA_CONFLICT
+          - UNSUPPORTED_MEDIA_TYPE
+          - METHOD_NOT_ALLOWED
+          - ENDPOINT_NOT_FOUND
+          - INTERNAL_ERROR
+        message:
+          type: string
+          description: Human-readable explanation; wording may change
+          example: Product not found with id 42
+        path:
+          type: string
+          description: Request path that failed
+          example: /products/42
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+          description: "Per-field validation messages (only for VALIDATION_FAILED,\
+            \ otherwise empty)"
+          example:
+            name: must not be blank
+    ProductResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        categoryId:
+          type: integer
+          format: int64
+        categoryName:
+          type: string
+    CreateCategoryRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Electronics
+          maxLength: 50
+          minLength: 0
+      required:
+      - name
+    Category:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+    ProductPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ProductResponse"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+        last:
+          type: boolean
