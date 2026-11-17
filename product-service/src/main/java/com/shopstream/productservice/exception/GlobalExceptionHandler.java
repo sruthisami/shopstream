@@ -54,6 +54,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, "The request conflicts with existing data", request, Map.of());
     }
 
+    @ExceptionHandler(InvalidSortException.class)
+    public ResponseEntity<ApiError> handleInvalidSort(InvalidSortException ex, HttpServletRequest request) {
+        return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request, Map.of());
+    }
+
     private ResponseEntity<ApiError> build(HttpStatus status, String message,
                                            HttpServletRequest request, Map<String, String> fieldErrors) {
         ApiError body = new ApiError(
