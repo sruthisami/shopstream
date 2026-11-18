@@ -44,6 +44,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT, ErrorCode.DATA_CONFLICT, "The request conflicts with existing data", request, Map.of());
     }
 
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, ErrorCode.INVALID_CREDENTIALS, ex.getMessage(), request, Map.of());
+    }
+
     private ResponseEntity<ApiError> build(HttpStatus status, ErrorCode code, String message,
                                            HttpServletRequest request, Map<String, String> fieldErrors) {
         ApiError body = new ApiError(

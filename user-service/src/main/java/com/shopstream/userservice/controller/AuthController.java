@@ -1,6 +1,8 @@
 package com.shopstream.userservice.controller;
 
+import com.shopstream.userservice.dto.LoginRequest;
 import com.shopstream.userservice.dto.RegisterRequest;
+import com.shopstream.userservice.dto.TokenResponse;
 import com.shopstream.userservice.dto.UserResponse;
 import com.shopstream.userservice.service.AuthService;
 import jakarta.validation.Valid;
@@ -25,5 +27,10 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse register(@Valid @RequestBody RegisterRequest request) {
         return authService.register(request);
+    }
+
+    @PostMapping("/login")
+    public TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        return authService.login(request);
     }
 }
