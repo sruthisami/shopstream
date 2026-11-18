@@ -1,0 +1,8 @@
+package com.shopstream.userservice.exception;
+
+public enum ErrorCode {
+    VALIDATION_FAILED,
+    MALFORMED_JSON,
+    EMAIL_ALREADY_REGISTERED,
+    DATA_CONFLICT
+}
