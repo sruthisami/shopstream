@@ -1,9 +1,11 @@
 package com.shopstream.userservice.controller;
 
+import com.shopstream.userservice.dto.PageResponse;
 import com.shopstream.userservice.dto.UpdateProfileRequest;
 import com.shopstream.userservice.dto.UserResponse;
 import com.shopstream.userservice.service.UserService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -21,6 +23,11 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    @GetMapping
+    public PageResponse<UserResponse> listUsers(Pageable pageable) {
+        return userService.listUsers(pageable);
     }
 
     @GetMapping("/me")
