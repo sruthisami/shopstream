@@ -1,0 +1,188 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Inventory Service API
+  version: v1
+  description: Stock levels, reservations and releases.
+servers:
+  - url: http://localhost:8082
+tags:
+  - name: Inventory
+paths:
+  /inventory/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    get:
+      tags: [Inventory]
+      summary: Check stock for a product
+      responses:
+        '200':
+          description: Current stock
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    put:
+      tags: [Inventory]
+      summary: Set the available quantity
+      description: Creates the inventory row if it does not exist. The reserved quantity is not changed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetStockRequest'
+      responses:
+        '200':
+          description: Stock updated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+  /inventory/{productId}/reserve:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Inventory]
+      summary: Reserve stock
+      description: Moves the quantity from available to reserved, atomically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockChangeRequest'
+      responses:
+        '200':
+          description: Stock reserved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Not enough available stock (code INSUFFICIENT_STOCK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /inventory/{productId}/release:
+    parameters:
+      - $ref: '#/components/parameters/ProductId'
+    post:
+      tags: [Inventory]
+      summary: Release reserved stock
+      description: Moves the quantity from reserved back to available.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockChangeRequest'
+      responses:
+        '200':
+          description: Stock released
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InventoryResponse'
+        '400':
+          $ref: '#/components/responses/ValidationError'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: Releasing more than is reserved (code INVALID_RELEASE)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  parameters:
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  schemas:
+    InventoryResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+        availableQuantity:
+          type: integer
+        reservedQuantity:
+          type: integer
+    SetStockRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 0
+          maximum: 1000000
+          example: 50
+    StockChangeRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          example: 2
+    ApiError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - MALFORMED_JSON
+            - INVALID_PARAMETER
+            - RESOURCE_NOT_FOUND
+            - INSUFFICIENT_STOCK
+            - INVALID_RELEASE
+            - DATA_CONFLICT
+            - UNSUPPORTED_MEDIA_TYPE
+            - METHOD_NOT_ALLOWED
+            - ENDPOINT_NOT_FOUND
+            - INTERNAL_ERROR
+        message:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+  responses:
+    ValidationError:
+      description: Validation failed or malformed JSON (code VALIDATION_FAILED or MALFORMED_JSON)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: No inventory row for this product (code RESOURCE_NOT_FOUND)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
