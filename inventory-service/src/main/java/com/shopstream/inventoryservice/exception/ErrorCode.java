@@ -1,0 +1,15 @@
+package com.shopstream.inventoryservice.exception;
+
+public enum ErrorCode {
+    VALIDATION_FAILED,
+    MALFORMED_JSON,
+    INVALID_PARAMETER,
+    RESOURCE_NOT_FOUND,
+    INSUFFICIENT_STOCK,
+    INVALID_RELEASE,
+    DATA_CONFLICT,
+    UNSUPPORTED_MEDIA_TYPE,
+    METHOD_NOT_ALLOWED,
+    ENDPOINT_NOT_FOUND,
+    INTERNAL_ERROR
+}
