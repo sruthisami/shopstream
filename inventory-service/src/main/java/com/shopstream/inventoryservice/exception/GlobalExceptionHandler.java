@@ -37,6 +37,16 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER, ex.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiError> handleInsufficientStock(InsufficientStockException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.INSUFFICIENT_STOCK, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InvalidReleaseException.class)
+    public ResponseEntity<ApiError> handleInvalidRelease(InvalidReleaseException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.INVALID_RELEASE, ex.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<ApiError> handleDataConflict(DataIntegrityViolationException ex, HttpServletRequest request) {
         log.warn("Data integrity violation on {}", request.getRequestURI(), ex);

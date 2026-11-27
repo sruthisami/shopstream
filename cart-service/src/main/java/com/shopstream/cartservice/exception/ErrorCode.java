@@ -1,0 +1,13 @@
+package com.shopstream.cartservice.exception;
+
+public enum ErrorCode {
+    VALIDATION_FAILED,
+    MALFORMED_JSON,
+    INVALID_PARAMETER,
+    RESOURCE_NOT_FOUND,
+    DATA_CONFLICT,
+    UNSUPPORTED_MEDIA_TYPE,
+    METHOD_NOT_ALLOWED,
+    ENDPOINT_NOT_FOUND,
+    INTERNAL_ERROR
+}

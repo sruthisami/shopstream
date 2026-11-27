@@ -1,0 +1,155 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Cart Service API
+  version: v1
+  description: Shopping carts. A cart holds product ids and quantities only.
+servers:
+  - url: http://localhost:8083
+tags:
+  - name: Cart
+paths:
+  /carts/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Cart]
+      summary: Get a user's cart
+      description: A user with no items gets an empty cart, not a 404.
+      responses:
+        '200':
+          description: The cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    delete:
+      tags: [Cart]
+      summary: Empty a user's cart
+      responses:
+        '204':
+          description: Cart emptied (also returned when it was already empty)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /carts/{userId}/items/{productId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+      - $ref: '#/components/parameters/ProductId'
+    put:
+      tags: [Cart]
+      summary: Set the quantity of a product in the cart
+      description: Sets the absolute quantity and creates the item if it is not in the cart.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetQuantityRequest'
+      responses:
+        '200':
+          description: The updated cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+    delete:
+      tags: [Cart]
+      summary: Remove a product from the cart
+      responses:
+        '204':
+          description: Item removed
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: The product is not in this cart (code RESOURCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ProductId:
+      name: productId
+      in: path
+      required: true
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+  schemas:
+    CartResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          format: uuid
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItemResponse'
+        totalQuantity:
+          type: integer
+    CartItemResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+    SetQuantityRequest:
+      type: object
+      required: [quantity]
+      properties:
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 100
+          example: 2
+    ApiError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - MALFORMED_JSON
+            - INVALID_PARAMETER
+            - RESOURCE_NOT_FOUND
+            - DATA_CONFLICT
+            - UNSUPPORTED_MEDIA_TYPE
+            - METHOD_NOT_ALLOWED
+            - ENDPOINT_NOT_FOUND
+            - INTERNAL_ERROR
+        message:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+  responses:
+    BadRequest:
+      description: Validation failed, malformed JSON or an invalid path value (code VALIDATION_FAILED, MALFORMED_JSON or INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
