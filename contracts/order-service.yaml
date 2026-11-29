@@ -1,0 +1,222 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Order Service API
+  version: v1
+  description: Checkout and order history. Orders call the Cart, Product, Inventory and Payment services.
+servers:
+  - url: http://localhost:8084
+tags:
+  - name: Orders
+paths:
+  /orders:
+    post:
+      tags: [Orders]
+      summary: Check out a user's cart
+      description: >
+        Turns the cart into an order, reserves stock and takes payment. Returns 201 with the
+        order. The order status is PAID, PAYMENT_FAILED (payment declined; stock released) or
+        PENDING (payment outcome unknown after a timeout is answered with 504 instead).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrderRequest'
+      responses:
+        '201':
+          description: Order created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          description: >
+            The cart cannot be checked out (code CART_EMPTY, PRODUCT_UNAVAILABLE or INSUFFICIENT_STOCK)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '502':
+          $ref: '#/components/responses/DownstreamError'
+        '504':
+          $ref: '#/components/responses/DownstreamTimeout'
+    get:
+      tags: [Orders]
+      summary: List a user's orders, newest first
+      parameters:
+        - name: userId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 10
+      responses:
+        '200':
+          description: One page of orders
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /orders/{orderId}:
+    get:
+      tags: [Orders]
+      summary: Get an order
+      parameters:
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No such order (code RESOURCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  schemas:
+    CreateOrderRequest:
+      type: object
+      required: [userId]
+      properties:
+        userId:
+          type: string
+          format: uuid
+    OrderItemResponse:
+      type: object
+      properties:
+        productId:
+          type: integer
+          format: int64
+        productName:
+          type: string
+        unitPrice:
+          type: number
+          format: decimal
+        quantity:
+          type: integer
+    OrderResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        userId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [PENDING, PAID, PAYMENT_FAILED]
+        totalAmount:
+          type: number
+          format: decimal
+        paymentId:
+          type: string
+          format: uuid
+          nullable: true
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderItemResponse'
+        createdAt:
+          type: string
+          format: date-time
+    OrderPage:
+      type: object
+      properties:
+        content:
+          type: array
+          items:
+            $ref: '#/components/schemas/OrderResponse'
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+        last:
+          type: boolean
+    ApiError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - MALFORMED_JSON
+            - INVALID_PARAMETER
+            - RESOURCE_NOT_FOUND
+            - CART_EMPTY
+            - PRODUCT_UNAVAILABLE
+            - INSUFFICIENT_STOCK
+            - DOWNSTREAM_ERROR
+            - DOWNSTREAM_TIMEOUT
+            - DATA_CONFLICT
+            - UNSUPPORTED_MEDIA_TYPE
+            - METHOD_NOT_ALLOWED
+            - ENDPOINT_NOT_FOUND
+            - INTERNAL_ERROR
+        message:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+  responses:
+    BadRequest:
+      description: Validation failed, malformed JSON or an invalid value (code VALIDATION_FAILED, MALFORMED_JSON or INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    DownstreamError:
+      description: A service behind the Order Service returned an error (code DOWNSTREAM_ERROR)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    DownstreamTimeout:
+      description: A service behind the Order Service did not answer in time (code DOWNSTREAM_TIMEOUT)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'

@@ -1,0 +1,131 @@
+openapi: 3.0.3
+info:
+  title: ShopStream Payment Service API
+  version: v1
+  description: Simulated payments. A payment above 100000 is declined.
+servers:
+  - url: http://localhost:8085
+tags:
+  - name: Payments
+paths:
+  /payments:
+    post:
+      tags: [Payments]
+      summary: Create a payment for an order
+      description: >
+        Always returns 201 with the payment. A declined payment has status FAILED and a
+        failureReason; it is a business outcome, not an HTTP error.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentRequest'
+      responses:
+        '201':
+          description: Payment recorded (status SUCCESS or FAILED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+  /payments/{paymentId}:
+    get:
+      tags: [Payments]
+      summary: Get a payment
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The payment
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaymentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          description: No such payment (code RESOURCE_NOT_FOUND)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+components:
+  schemas:
+    CreatePaymentRequest:
+      type: object
+      required: [orderId, amount]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+          minimum: 0.01
+          maximum: 10000000
+          example: 1999.98
+    PaymentResponse:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        amount:
+          type: number
+          format: decimal
+        status:
+          type: string
+          enum: [SUCCESS, FAILED]
+        failureReason:
+          type: string
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    ApiError:
+      type: object
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+        error:
+          type: string
+        code:
+          type: string
+          enum:
+            - VALIDATION_FAILED
+            - MALFORMED_JSON
+            - INVALID_PARAMETER
+            - RESOURCE_NOT_FOUND
+            - DATA_CONFLICT
+            - UNSUPPORTED_MEDIA_TYPE
+            - METHOD_NOT_ALLOWED
+            - ENDPOINT_NOT_FOUND
+            - INTERNAL_ERROR
+        message:
+          type: string
+        path:
+          type: string
+        fieldErrors:
+          type: object
+          additionalProperties:
+            type: string
+  responses:
+    BadRequest:
+      description: Validation failed, malformed JSON or an invalid path value (code VALIDATION_FAILED, MALFORMED_JSON or INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
