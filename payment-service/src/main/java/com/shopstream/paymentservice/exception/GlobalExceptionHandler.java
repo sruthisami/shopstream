@@ -1,0 +1,118 @@
+package com.shopstream.paymentservice.exception;
+
+import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.TypeMismatchException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    // ---- our own exceptions ----
+
+    @ExceptionHandler(PaymentNotFoundException.class)
+    public ResponseEntity<ApiError> handleNotFound(PaymentNotFoundException ex, HttpServletRequest request) {
+        return build(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ApiError> handleDataConflict(DataIntegrityViolationException ex, HttpServletRequest request) {
+        log.warn("Data integrity violation on {}", request.getRequestURI(), ex);
+        return build(HttpStatus.CONFLICT, ErrorCode.DATA_CONFLICT,
+                "The request conflicts with existing data", request.getRequestURI());
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ApiError> handleUnexpected(Exception ex, HttpServletRequest request) {
+        log.error("Unexpected error on {}", request.getRequestURI(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, ErrorCode.INTERNAL_ERROR,
+                "An unexpected error occurred", request.getRequestURI());
+    }
+
+    // ---- Spring's own exceptions ----
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                                                                  HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        Map<String, String> fieldErrors = new LinkedHashMap<>();
+        ex.getBindingResult().getFieldErrors()
+                .forEach(error -> fieldErrors.putIfAbsent(error.getField(), error.getDefaultMessage()));
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.VALIDATION_FAILED,
+                "Validation failed", request, headers, fieldErrors);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+                                                                  HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.MALFORMED_JSON,
+                "Malformed JSON request", request, headers, Map.of());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex,
+                                                        HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return respond(HttpStatus.BAD_REQUEST, ErrorCode.INVALID_PARAMETER,
+                "Invalid value for parameter '" + ex.getPropertyName() + "'", request, headers, Map.of());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(Exception ex, Object body,
+                                                             HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        HttpStatus status = HttpStatus.valueOf(statusCode.value());
+        ErrorCode code;
+        String message;
+        switch (status) {
+            case NOT_FOUND -> {
+                code = ErrorCode.ENDPOINT_NOT_FOUND;
+                message = "No endpoint matches this request";
+            }
+            case METHOD_NOT_ALLOWED -> {
+                code = ErrorCode.METHOD_NOT_ALLOWED;
+                message = "HTTP method not supported for this endpoint";
+            }
+            case UNSUPPORTED_MEDIA_TYPE -> {
+                code = ErrorCode.UNSUPPORTED_MEDIA_TYPE;
+                message = "Content type not supported";
+            }
+            case BAD_REQUEST -> {
+                code = ErrorCode.INVALID_PARAMETER;
+                message = "Invalid request";
+            }
+            default -> {
+                code = ErrorCode.INTERNAL_ERROR;
+                message = status.getReasonPhrase();
+            }
+        }
+        return respond(status, code, message, request, headers, Map.of());
+    }
+
+    // ---- helpers ----
+
+    private ResponseEntity<ApiError> build(HttpStatus status, ErrorCode code, String message, String path) {
+        return ResponseEntity.status(status).body(ApiError.of(status, code, message, path, Map.of()));
+    }
+
+    private ResponseEntity<Object> respond(HttpStatus status, ErrorCode code, String message,
+                                           WebRequest request, HttpHeaders headers, Map<String, String> fieldErrors) {
+        String path = ((ServletWebRequest) request).getRequest().getRequestURI();
+        return ResponseEntity.status(status).headers(headers)
+                .body(ApiError.of(status, code, message, path, fieldErrors));
+    }
+}
