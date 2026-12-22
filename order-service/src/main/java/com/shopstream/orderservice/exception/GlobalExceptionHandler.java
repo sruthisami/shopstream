@@ -1,5 +1,6 @@
 package com.shopstream.orderservice.exception;
 
+import feign.FeignException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,6 +31,34 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(OrderNotFoundException.class)
     public ResponseEntity<ApiError> handleNotFound(OrderNotFoundException ex, HttpServletRequest request) {
         return build(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(DownstreamHttpException.class)
+    public ResponseEntity<ApiError> handleDownstreamHttp(DownstreamHttpException ex, HttpServletRequest request) {
+        log.error("Unexpected answer on {}: {}", request.getRequestURI(), ex.getMessage());
+        return build(HttpStatus.BAD_GATEWAY, ErrorCode.DOWNSTREAM_ERROR,
+                "The " + ex.getService() + " service returned an unexpected response", request.getRequestURI());
+    }
+
+    @ExceptionHandler(FeignException.class)
+    public ResponseEntity<ApiError> handleFeign(FeignException ex, HttpServletRequest request) {
+        if (isTimeout(ex)) {
+            log.warn("Downstream timeout on {}", request.getRequestURI(), ex);
+            return build(HttpStatus.GATEWAY_TIMEOUT, ErrorCode.DOWNSTREAM_TIMEOUT,
+                    "A service behind the Order Service did not answer in time", request.getRequestURI());
+        }
+        log.error("Downstream call failed on {}", request.getRequestURI(), ex);
+        return build(HttpStatus.BAD_GATEWAY, ErrorCode.DOWNSTREAM_ERROR,
+                "A service behind the Order Service could not be reached", request.getRequestURI());
+    }
+
+    private static boolean isTimeout(Throwable ex) {
+        for (Throwable t = ex; t != null; t = t.getCause()) {
+            if (t instanceof java.net.SocketTimeoutException || t instanceof java.net.http.HttpTimeoutException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
