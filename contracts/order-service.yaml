@@ -14,8 +14,10 @@ paths:
       summary: Check out a user's cart
       description: >
         Turns the cart into an order, reserves stock and takes payment. Returns 201 with the
-        order. The order status is PAID, PAYMENT_FAILED (payment declined; stock released) or
-        PENDING (payment outcome unknown after a timeout is answered with 504 instead).
+        order. The order status is PAID or PAYMENT_FAILED (payment declined; stock released).
+        If Payment rejects the request with a 4xx, the reserved stock is released, the order is
+        marked PAYMENT_FAILED and the answer is 502. If Payment times out, the answer is 504 and
+        the order stays PENDING with its stock reserved, because the payment outcome is unknown.
       requestBody:
         required: true
         content:

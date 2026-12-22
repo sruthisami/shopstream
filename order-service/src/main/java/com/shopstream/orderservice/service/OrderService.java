@@ -90,11 +90,21 @@ public class OrderService {
             throw ex;
         }
 
-        // If this call throws (timeout, connection error), nothing is undone on purpose:
-        // the order stays PENDING and the stock stays reserved, because we do not know
-        // whether the customer was charged.
-        PaymentDto payment = paymentClient.createPayment(
-                new CreatePaymentRequest(pending.id(), pending.totalAmount()));
+        // A 4xx from Payment is a definite "rejected, nothing charged", so we release the
+        // stock and mark the order PAYMENT_FAILED. A timeout, connection error or 5xx means
+        // we do not know whether the charge happened, so nothing is undone on purpose:
+        // the order stays PENDING and the stock stays reserved.
+        PaymentDto payment;
+        try {
+            payment = paymentClient.createPayment(
+                    new CreatePaymentRequest(pending.id(), pending.totalAmount()));
+        } catch (DownstreamHttpException ex) {
+            if (ex.getStatus() >= 400 && ex.getStatus() < 500) {
+                releaseAll(reserved);
+                orderWriter.markPaymentFailed(pending.id(), null);
+            }
+            throw ex;
+        }
 
         if (payment.status() == PaymentStatus.SUCCESS) {
             OrderResponse paid = orderWriter.markPaid(pending.id(), payment.id());
