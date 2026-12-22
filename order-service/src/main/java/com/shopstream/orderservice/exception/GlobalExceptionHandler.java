@@ -33,6 +33,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.NOT_FOUND, ErrorCode.RESOURCE_NOT_FOUND, ex.getMessage(), request.getRequestURI());
     }
 
+    @ExceptionHandler(CartEmptyException.class)
+    public ResponseEntity<ApiError> handleCartEmpty(CartEmptyException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.CART_EMPTY, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(ProductUnavailableException.class)
+    public ResponseEntity<ApiError> handleProductUnavailable(ProductUnavailableException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.PRODUCT_UNAVAILABLE, ex.getMessage(), request.getRequestURI());
+    }
+
+    @ExceptionHandler(InsufficientStockException.class)
+    public ResponseEntity<ApiError> handleInsufficientStock(InsufficientStockException ex, HttpServletRequest request) {
+        return build(HttpStatus.CONFLICT, ErrorCode.INSUFFICIENT_STOCK, ex.getMessage(), request.getRequestURI());
+    }
+
     @ExceptionHandler(DownstreamHttpException.class)
     public ResponseEntity<ApiError> handleDownstreamHttp(DownstreamHttpException ex, HttpServletRequest request) {
         log.error("Unexpected answer on {}: {}", request.getRequestURI(), ex.getMessage());
