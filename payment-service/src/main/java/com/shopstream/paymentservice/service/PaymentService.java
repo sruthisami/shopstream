@@ -1,5 +1,6 @@
 package com.shopstream.paymentservice.service;
 
+import com.shopstream.paymentservice.config.SimulatedDelay;
 import com.shopstream.paymentservice.dto.CreatePaymentRequest;
 import com.shopstream.paymentservice.dto.PaymentResponse;
 import com.shopstream.paymentservice.exception.PaymentNotFoundException;
@@ -18,13 +19,16 @@ public class PaymentService {
     private static final BigDecimal DECLINE_ABOVE = new BigDecimal("100000");
 
     private final PaymentRepository paymentRepository;
+    private final SimulatedDelay simulatedDelay;
 
-    public PaymentService(PaymentRepository paymentRepository) {
+    public PaymentService(PaymentRepository paymentRepository, SimulatedDelay simulatedDelay) {
         this.paymentRepository = paymentRepository;
+        this.simulatedDelay = simulatedDelay;
     }
 
     @Transactional
     public PaymentResponse createPayment(CreatePaymentRequest request) {
+        simulatedDelay.apply();
         BigDecimal amount = request.amount().setScale(2);
 
         Payment payment = amount.compareTo(DECLINE_ABOVE) > 0
