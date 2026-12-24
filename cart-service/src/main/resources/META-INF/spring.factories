@@ -1,0 +1,1 @@
+org.springframework.boot.EnvironmentPostProcessor=com.shopstream.cartservice.config.DatabasePasswordCheck
