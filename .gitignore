@@ -8,3 +8,4 @@ target/
 !.env.example
 *private*.pem
 HELP.md
+.shopstream.env
