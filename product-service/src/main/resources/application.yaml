@@ -1,16 +1,26 @@
+server:
+  port: 8080
+
 spring:
   application:
     name: product-service
   datasource:
     url: jdbc:postgresql://localhost:5432/product_db
-    username: shopstream
-    password: ${DB_PASSWORD:shopstream123}
+    username: ${DB_USERNAME:shopstream}
+    password: ${DB_PASSWORD}
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: ${DDL_AUTO:update}
+    show-sql: ${SHOW_SQL:false}
   data:
     web:
       pageable:
         default-page-size: 10
         max-page-size: 50
+
+app:
+  jwt:
+    public-key-file: ${JWT_PUBLIC_KEY_FILE}
+    issuer: shopstream-user-service
+    audience: shopstream

@@ -2,7 +2,10 @@ openapi: 3.0.3
 info:
   title: ShopStream Order Service API
   version: v1
-  description: Checkout and order history. Orders call the Cart, Product, Inventory and Payment services.
+  description: >
+    Checkout and order history. Orders call the Cart, Product, Inventory and Payment services.
+    Every endpoint needs a JWT and works on the caller's own orders: the user id is the token's
+    subject, never a path, body or query value.
 servers:
   - url: http://localhost:8084
 tags:
@@ -11,19 +14,17 @@ paths:
   /orders:
     post:
       tags: [Orders]
-      summary: Check out a user's cart
+      summary: Check out the caller's cart
       description: >
-        Turns the cart into an order, reserves stock and takes payment. Returns 201 with the
-        order. The order status is PAID or PAYMENT_FAILED (payment declined; stock released).
+        Turns the caller's cart into an order, reserves stock and takes payment. No request body.
+        Returns 201 with the order. The order status is PAID or PAYMENT_FAILED (payment declined;
+        stock released). A cart whose total is above 10,000,000 is refused with 409
+        ORDER_TOTAL_TOO_LARGE before anything is reserved.
         If Payment rejects the request with a 4xx, the reserved stock is released, the order is
         marked PAYMENT_FAILED and the answer is 502. If Payment times out, the answer is 504 and
         the order stays PENDING with its stock reserved, because the payment outcome is unknown.
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CreateOrderRequest'
+      security:
+        - bearerAuth: []
       responses:
         '201':
           description: Order created
@@ -31,11 +32,16 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
         '409':
           description: >
-            The cart cannot be checked out (code CART_EMPTY, PRODUCT_UNAVAILABLE or INSUFFICIENT_STOCK)
+            The cart cannot be checked out (code CART_EMPTY, PRODUCT_UNAVAILABLE, INSUFFICIENT_STOCK
+            or ORDER_TOTAL_TOO_LARGE)
           content:
             application/json:
               schema:
@@ -46,14 +52,10 @@ paths:
           $ref: '#/components/responses/DownstreamTimeout'
     get:
       tags: [Orders]
-      summary: List a user's orders, newest first
+      summary: List the caller's orders, newest first
+      security:
+        - bearerAuth: []
       parameters:
-        - name: userId
-          in: query
-          required: true
-          schema:
-            type: string
-            format: uuid
         - name: page
           in: query
           schema:
@@ -76,10 +78,19 @@ paths:
                 $ref: '#/components/schemas/OrderPage'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
   /orders/{orderId}:
     get:
       tags: [Orders]
-      summary: Get an order
+      summary: Get one of the caller's orders
+      description: An order that belongs to another user answers 404, exactly like a missing one.
+      security:
+        - bearerAuth: []
       parameters:
         - name: orderId
           in: path
@@ -97,20 +108,28 @@ paths:
         '400':
           $ref: '#/components/responses/BadRequest'
         '404':
-          description: No such order (code RESOURCE_NOT_FOUND)
+          description: No such order, or it belongs to another user (code RESOURCE_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   schemas:
-    CreateOrderRequest:
-      type: object
-      required: [userId]
-      properties:
-        userId:
-          type: string
-          format: uuid
     OrderItemResponse:
       type: object
       properties:
@@ -188,9 +207,12 @@ components:
             - CART_EMPTY
             - PRODUCT_UNAVAILABLE
             - INSUFFICIENT_STOCK
+            - ORDER_TOTAL_TOO_LARGE
             - DOWNSTREAM_ERROR
             - DOWNSTREAM_TIMEOUT
             - DATA_CONFLICT
+            - UNAUTHORIZED
+            - FORBIDDEN
             - UNSUPPORTED_MEDIA_TYPE
             - METHOD_NOT_ALLOWED
             - ENDPOINT_NOT_FOUND
@@ -218,6 +240,24 @@ components:
             $ref: '#/components/schemas/ApiError'
     DownstreamTimeout:
       description: A service behind the Order Service did not answer in time (code DOWNSTREAM_TIMEOUT)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: Missing, invalid or expired token (code UNAUTHORIZED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: The token's role is not allowed here (code FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MethodNotAllowed:
+      description: HTTP method not supported for this URL (code METHOD_NOT_ALLOWED)
       content:
         application/json:
           schema:

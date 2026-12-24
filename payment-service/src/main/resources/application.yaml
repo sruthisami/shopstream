@@ -1,0 +1,23 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: payment-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/payment_db
+    username: ${DB_USERNAME:shopstream}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+    show-sql: ${SHOW_SQL:false}
+
+app:
+  jwt:
+    public-key-file: ${JWT_PUBLIC_KEY_FILE}
+    issuer: shopstream-user-service
+    audience: shopstream
+  internal:
+    api-key: ${INTERNAL_API_KEY}

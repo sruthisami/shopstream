@@ -1,4 +1,4 @@
-openapi: 3.1.0
+openapi: 3.0.3
 info:
   title: ShopStream Product Service API
   description: |
@@ -8,6 +8,9 @@ info:
     Every error response has the `ApiError` shape. Branch on its `code`, not on `message`.
     Unknown URLs (404) and wrong HTTP methods (405) use it too.
 
+    Reads are public. Creating, changing and deleting products and categories needs an
+    ADMIN token (`Authorization: Bearer <JWT>`).
+
     | code | status | meaning |
     |---|---|---|
     | `VALIDATION_FAILED` | 400 | Body failed validation; see `fieldErrors` |
@@ -15,6 +18,8 @@ info:
     | `INVALID_SORT_FIELD` | 400 | `sort` names a field that cannot be sorted on |
     | `INVALID_PARAMETER` | 400 | A path or query parameter has the wrong type |
     | `INVALID_CATEGORY` | 400 | `categoryId` does not exist |
+    | `UNAUTHORIZED` | 401 | Missing, invalid or expired token |
+    | `FORBIDDEN` | 403 | The caller is not an ADMIN |
     | `RESOURCE_NOT_FOUND` | 404 | The product or category does not exist |
     | `ENDPOINT_NOT_FOUND` | 404 | No such URL |
     | `METHOD_NOT_ALLOWED` | 405 | URL exists but not for this HTTP method |
@@ -26,7 +31,7 @@ info:
   version: v1
 servers:
 - url: http://localhost:8080
-  description: Generated server url
+  description: Product Service (local)
 tags:
 - name: Products
   description: "Create, read, update and delete products"
@@ -39,6 +44,7 @@ paths:
       - Products
       summary: Get a product by id
       operationId: getProduct
+      security: []
       parameters:
       - name: id
         in: path
@@ -50,7 +56,7 @@ paths:
         "200":
           description: The product
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
         "404":
@@ -76,6 +82,8 @@ paths:
       - Products
       summary: Update a product
       operationId: updateProduct
+      security:
+      - bearerAuth: []
       parameters:
       - name: id
         in: path
@@ -93,7 +101,7 @@ paths:
         "200":
           description: Product updated
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
         "400":
@@ -115,6 +123,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, invalid or expired token (code UNAUTHORIZED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The caller is not an ADMIN (code FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "405":
           description: HTTP method not supported for this URL
           content:
@@ -126,6 +146,8 @@ paths:
       - Products
       summary: Delete a product
       operationId: deleteProduct
+      security:
+      - bearerAuth: []
       parameters:
       - name: id
         in: path
@@ -148,6 +170,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, invalid or expired token (code UNAUTHORIZED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The caller is not an ADMIN (code FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "405":
           description: HTTP method not supported for this URL
           content:
@@ -160,6 +194,7 @@ paths:
       - Products
       summary: "List products (paged, sortable)"
       operationId: getProducts
+      security: []
       parameters:
       - name: page
         in: query
@@ -177,6 +212,7 @@ paths:
           type: integer
           default: 10
           minimum: 1
+          maximum: 50
       - name: sort
         in: query
         description: "Sorting criteria in the format: property,(asc|desc). Default\
@@ -192,7 +228,7 @@ paths:
         "200":
           description: A page of products
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductPage"
         "400":
@@ -212,6 +248,8 @@ paths:
       - Products
       summary: Create a product
       operationId: createProduct
+      security:
+      - bearerAuth: []
       requestBody:
         content:
           application/json:
@@ -222,7 +260,7 @@ paths:
         "201":
           description: Product created
           content:
-            '*/*':
+            application/json:
               schema:
                 $ref: "#/components/schemas/ProductResponse"
         "400":
@@ -233,6 +271,18 @@ paths:
                 $ref: "#/components/schemas/ApiError"
         "415":
           description: Content type is not application/json
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, invalid or expired token (code UNAUTHORIZED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The caller is not an ADMIN (code FORBIDDEN)
           content:
             application/json:
               schema:
@@ -249,15 +299,16 @@ paths:
       - Categories
       summary: List all categories
       operationId: getCategories
+      security: []
       responses:
         "200":
           description: All categories
           content:
-            '*/*':
+            application/json:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/Category"
+                  $ref: "#/components/schemas/CategoryResponse"
         "405":
           description: HTTP method not supported for this URL
           content:
@@ -269,6 +320,8 @@ paths:
       - Categories
       summary: Create a category
       operationId: createCategory
+      security:
+      - bearerAuth: []
       requestBody:
         content:
           application/json:
@@ -279,9 +332,9 @@ paths:
         "201":
           description: Category created
           content:
-            '*/*':
+            application/json:
               schema:
-                $ref: "#/components/schemas/Category"
+                $ref: "#/components/schemas/CategoryResponse"
         "400":
           description: Validation failed or malformed JSON
           content:
@@ -300,6 +353,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, invalid or expired token (code UNAUTHORIZED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The caller is not an ADMIN (code FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "405":
           description: HTTP method not supported for this URL
           content:
@@ -312,6 +377,8 @@ paths:
       - Categories
       summary: Delete a category
       operationId: deleteCategory
+      security:
+      - bearerAuth: []
       parameters:
       - name: id
         in: path
@@ -340,6 +407,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Missing, invalid or expired token (code UNAUTHORIZED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: The caller is not an ADMIN (code FORBIDDEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
         "405":
           description: HTTP method not supported for this URL
           content:
@@ -347,6 +426,15 @@ paths:
               schema:
                 $ref: "#/components/schemas/ApiError"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   schemas:
     ProductRequest:
       type: object
@@ -355,7 +443,7 @@ components:
           type: string
           example: Wireless Mouse
           maxLength: 100
-          minLength: 0
+          minLength: 1
         description:
           type: string
           example: Ergonomic 2.4GHz wireless mouse
@@ -364,7 +452,10 @@ components:
         price:
           type: number
           example: 29.99
-          exclusiveMinimum: 0
+          minimum: 0
+          exclusiveMinimum: true
+          maximum: 99999999.99
+          multipleOf: 0.01
         categoryId:
           type: integer
           format: int64
@@ -401,6 +492,8 @@ components:
           - INVALID_SORT_FIELD
           - INVALID_PARAMETER
           - INVALID_CATEGORY
+          - UNAUTHORIZED
+          - FORBIDDEN
           - RESOURCE_NOT_FOUND
           - CATEGORY_ALREADY_EXISTS
           - CATEGORY_IN_USE
@@ -449,10 +542,10 @@ components:
           type: string
           example: Electronics
           maxLength: 50
-          minLength: 0
+          minLength: 1
       required:
       - name
-    Category:
+    CategoryResponse:
       type: object
       properties:
         id:

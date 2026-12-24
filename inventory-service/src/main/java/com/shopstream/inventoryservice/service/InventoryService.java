@@ -30,13 +30,11 @@ public class InventoryService {
     @Transactional
     public InventoryResponse setStock(Long productId, int quantity) {
         requireValid(productId);
-        InventoryItem item = inventoryRepository.findById(productId)
-                .map(existing -> {
-                    existing.updateAvailableQuantity(quantity);
-                    return existing;
-                })
-                .orElseGet(() -> inventoryRepository.saveAndFlush(new InventoryItem(productId, quantity)));
-        return InventoryResponse.from(item);
+        if (inventoryRepository.setAvailable(productId, quantity, Instant.now()) == 0) {
+            // No row yet. A concurrent first insert fails on the primary key and answers 409 DATA_CONFLICT.
+            inventoryRepository.saveAndFlush(new InventoryItem(productId, quantity));
+        }
+        return InventoryResponse.from(find(productId));
     }
 
     @Transactional

@@ -2,7 +2,9 @@ openapi: 3.0.3
 info:
   title: ShopStream Payment Service API
   version: v1
-  description: Simulated payments. A payment above 100000 is declined.
+  description: >
+    Simulated payments. A payment above 100000 is declined.
+    Service-to-service only: every call needs the X-Internal-Key header.
 servers:
   - url: http://localhost:8085
 tags:
@@ -12,6 +14,8 @@ paths:
     post:
       tags: [Payments]
       summary: Create a payment for an order
+      security:
+        - internalKey: []
       description: >
         Always returns 201 with the payment. A declined payment has status FAILED and a
         failureReason; it is a business outcome, not an HTTP error.
@@ -30,10 +34,20 @@ paths:
                 $ref: '#/components/schemas/PaymentResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /payments/{paymentId}:
     get:
       tags: [Payments]
       summary: Get a payment
+      security:
+        - internalKey: []
       parameters:
         - name: paymentId
           in: path
@@ -56,7 +70,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   schemas:
     CreatePaymentRequest:
       type: object
@@ -70,6 +99,8 @@ components:
           format: decimal
           minimum: 0.01
           maximum: 10000000
+          multipleOf: 0.01
+          description: At most 2 decimal places.
           example: 1999.98
     PaymentResponse:
       type: object
@@ -110,6 +141,8 @@ components:
             - INVALID_PARAMETER
             - RESOURCE_NOT_FOUND
             - DATA_CONFLICT
+            - UNAUTHORIZED
+            - FORBIDDEN
             - UNSUPPORTED_MEDIA_TYPE
             - METHOD_NOT_ALLOWED
             - ENDPOINT_NOT_FOUND
@@ -125,6 +158,30 @@ components:
   responses:
     BadRequest:
       description: Validation failed, malformed JSON or an invalid path value (code VALIDATION_FAILED, MALFORMED_JSON or INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: No valid credential (missing or invalid token or internal key) (code UNAUTHORIZED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: The credential is valid but not allowed here (code FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MethodNotAllowed:
+      description: HTTP method not supported for this URL (code METHOD_NOT_ALLOWED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    UnsupportedMediaType:
+      description: Body must be application/json (code UNSUPPORTED_MEDIA_TYPE)
       content:
         application/json:
           schema:

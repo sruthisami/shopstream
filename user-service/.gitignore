@@ -31,4 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
-user-service/src/main/resources/application.yaml
+.env
+.env.*
+!.env.example
+*private*.pem

@@ -10,6 +10,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -37,6 +39,17 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         log.warn("Data integrity violation on {}", request.getRequestURI(), ex);
         return build(HttpStatus.CONFLICT, ErrorCode.DATA_CONFLICT,
                 "The request conflicts with existing data", request.getRequestURI());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        return build(HttpStatus.UNAUTHORIZED, ErrorCode.UNAUTHORIZED, "Authentication required", request.getRequestURI());
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, ErrorCode.FORBIDDEN,
+                "You do not have permission to perform this action", request.getRequestURI());
     }
 
     @ExceptionHandler(Exception.class)
@@ -96,7 +109,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 message = "Invalid request";
             }
             default -> {
-                code = ErrorCode.INTERNAL_ERROR;
+                // Any other 4xx is a problem with the request; any other 5xx is ours.
+                code = status.is4xxClientError() ? ErrorCode.INVALID_PARAMETER : ErrorCode.INTERNAL_ERROR;
                 message = status.getReasonPhrase();
             }
         }

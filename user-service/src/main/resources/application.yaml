@@ -6,12 +6,13 @@ spring:
     name: user-service
   datasource:
     url: jdbc:postgresql://localhost:5432/user_db
-    username: shopstream
-    password: ${DB_PASSWORD:shopstream123}
+    username: ${DB_USERNAME:shopstream}
+    password: ${DB_PASSWORD}
   jpa:
+    open-in-view: false
     hibernate:
-      ddl-auto: update
-    show-sql: true
+      ddl-auto: ${DDL_AUTO:update}
+    show-sql: ${SHOW_SQL:false}
   data:
     web:
       pageable:
@@ -25,5 +26,8 @@ springdoc:
 
 app:
   jwt:
-    secret: ${JWT_SECRET}
+    private-key-file: ${JWT_PRIVATE_KEY_FILE}
+    public-key-file: ${JWT_PUBLIC_KEY_FILE}
+    issuer: shopstream-user-service
+    audience: shopstream
     expiration-minutes: 60

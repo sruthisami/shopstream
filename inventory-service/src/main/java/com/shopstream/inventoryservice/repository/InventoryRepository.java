@@ -31,4 +31,14 @@ public interface InventoryRepository extends JpaRepository<InventoryItem, Long> 
                and i.reservedQuantity >= :quantity
             """)
     int release(@Param("productId") Long productId, @Param("quantity") int quantity, @Param("now") Instant now);
+
+    // Touches only available_quantity, so a concurrent reserve or release is never overwritten.
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            update InventoryItem i
+            set i.availableQuantity = :quantity,
+                i.updatedAt = :now
+            where i.productId = :productId
+            """)
+    int setAvailable(@Param("productId") Long productId, @Param("quantity") int quantity, @Param("now") Instant now);
 }

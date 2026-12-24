@@ -1,0 +1,49 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: order-service
+  datasource:
+    url: jdbc:postgresql://localhost:5432/order_db
+    username: ${DB_USERNAME:shopstream}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}
+    show-sql: ${SHOW_SQL:false}
+  data:
+    web:
+      pageable:
+        default-page-size: 10
+        max-page-size: 50
+  cloud:
+    openfeign:
+      client:
+        config:
+          default:
+            connectTimeout: 2000
+            readTimeout: 5000
+            loggerLevel: basic
+
+app:
+  jwt:
+    public-key-file: ${JWT_PUBLIC_KEY_FILE}
+    issuer: shopstream-user-service
+    audience: shopstream
+  internal:
+    api-key: ${INTERNAL_API_KEY}
+  services:
+    product:
+      url: http://localhost:8080
+    inventory:
+      url: http://localhost:8082
+    cart:
+      url: http://localhost:8083
+    payment:
+      url: http://localhost:8085
+
+logging:
+  level:
+    com.shopstream.orderservice.client: DEBUG

@@ -2,7 +2,9 @@ openapi: 3.0.3
 info:
   title: ShopStream Inventory Service API
   version: v1
-  description: Stock levels, reservations and releases.
+  description: >
+    Stock levels, reservations and releases. Reading stock is public; setting it needs an ADMIN
+    token; reserve and release are service-to-service calls with the X-Internal-Key header.
 servers:
   - url: http://localhost:8082
 tags:
@@ -14,6 +16,7 @@ paths:
     get:
       tags: [Inventory]
       summary: Check stock for a product
+      security: []
       responses:
         '200':
           description: Current stock
@@ -23,9 +26,15 @@ paths:
                 $ref: '#/components/schemas/InventoryResponse'
         '404':
           $ref: '#/components/responses/NotFound'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
     put:
       tags: [Inventory]
       summary: Set the available quantity
+      security:
+        - bearerAuth: []
       description: Creates the inventory row if it does not exist. The reserved quantity is not changed.
       requestBody:
         required: true
@@ -42,12 +51,22 @@ paths:
                 $ref: '#/components/schemas/InventoryResponse'
         '400':
           $ref: '#/components/responses/ValidationError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /inventory/{productId}/reserve:
     parameters:
       - $ref: '#/components/parameters/ProductId'
     post:
       tags: [Inventory]
       summary: Reserve stock
+      security:
+        - internalKey: []
       description: Moves the quantity from available to reserved, atomically.
       requestBody:
         required: true
@@ -72,12 +91,22 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /inventory/{productId}/release:
     parameters:
       - $ref: '#/components/parameters/ProductId'
     post:
       tags: [Inventory]
       summary: Release reserved stock
+      security:
+        - internalKey: []
       description: Moves the quantity from reserved back to available.
       requestBody:
         required: true
@@ -102,7 +131,24 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   parameters:
     ProductId:
       name: productId
@@ -161,6 +207,8 @@ components:
             - INSUFFICIENT_STOCK
             - INVALID_RELEASE
             - DATA_CONFLICT
+            - UNAUTHORIZED
+            - FORBIDDEN
             - UNSUPPORTED_MEDIA_TYPE
             - METHOD_NOT_ALLOWED
             - ENDPOINT_NOT_FOUND
@@ -174,6 +222,12 @@ components:
           additionalProperties:
             type: string
   responses:
+    BadRequest:
+      description: The product id is not a positive number (code INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
     ValidationError:
       description: Validation failed or malformed JSON (code VALIDATION_FAILED or MALFORMED_JSON)
       content:
@@ -182,6 +236,30 @@ components:
             $ref: '#/components/schemas/ApiError'
     NotFound:
       description: No inventory row for this product (code RESOURCE_NOT_FOUND)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: No valid credential (missing or invalid token or internal key) (code UNAUTHORIZED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: The credential is valid but not allowed here (code FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MethodNotAllowed:
+      description: HTTP method not supported for this URL (code METHOD_NOT_ALLOWED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    UnsupportedMediaType:
+      description: Body must be application/json (code UNSUPPORTED_MEDIA_TYPE)
       content:
         application/json:
           schema:

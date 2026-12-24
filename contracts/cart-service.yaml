@@ -2,19 +2,23 @@ openapi: 3.0.3
 info:
   title: ShopStream Cart Service API
   version: v1
-  description: Shopping carts. A cart holds product ids and quantities only.
+  description: >
+    Shopping carts. A cart holds product ids and quantities only.
+    Users reach their own cart under /carts/me with a JWT; the user id is the token's subject.
+    Other ShopStream services reach any cart under /internal/carts/{userId} with the X-Internal-Key header.
 servers:
   - url: http://localhost:8083
 tags:
   - name: Cart
+  - name: Internal
 paths:
-  /carts/{userId}:
-    parameters:
-      - $ref: '#/components/parameters/UserId'
+  /carts/me:
     get:
       tags: [Cart]
-      summary: Get a user's cart
+      summary: Get the caller's cart
       description: A user with no items gets an empty cart, not a 404.
+      security:
+        - bearerAuth: []
       responses:
         '200':
           description: The cart
@@ -22,24 +26,35 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CartResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
     delete:
       tags: [Cart]
-      summary: Empty a user's cart
+      summary: Empty the caller's cart
+      security:
+        - bearerAuth: []
       responses:
         '204':
           description: Cart emptied (also returned when it was already empty)
-        '400':
-          $ref: '#/components/responses/BadRequest'
-  /carts/{userId}/items/{productId}:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /carts/me/items/{productId}:
     parameters:
-      - $ref: '#/components/parameters/UserId'
       - $ref: '#/components/parameters/ProductId'
     put:
       tags: [Cart]
-      summary: Set the quantity of a product in the cart
+      summary: Set the quantity of a product in the caller's cart
       description: Sets the absolute quantity and creates the item if it is not in the cart.
+      security:
+        - bearerAuth: []
       requestBody:
         required: true
         content:
@@ -55,21 +70,86 @@ paths:
                 $ref: '#/components/schemas/CartResponse'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
     delete:
       tags: [Cart]
-      summary: Remove a product from the cart
+      summary: Remove a product from the caller's cart
+      security:
+        - bearerAuth: []
       responses:
         '204':
           description: Item removed
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '404':
           description: The product is not in this cart (code RESOURCE_NOT_FOUND)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+  /internal/carts/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserId'
+    get:
+      tags: [Internal]
+      summary: Get a user's cart (service-to-service)
+      description: A user with no items gets an empty cart, not a 404.
+      security:
+        - internalKey: []
+      responses:
+        '200':
+          description: The cart
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+    delete:
+      tags: [Internal]
+      summary: Empty a user's cart (service-to-service)
+      security:
+        - internalKey: []
+      responses:
+        '204':
+          description: Cart emptied (also returned when it was already empty)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   parameters:
     UserId:
       name: userId
@@ -134,6 +214,8 @@ components:
             - INVALID_PARAMETER
             - RESOURCE_NOT_FOUND
             - DATA_CONFLICT
+            - UNAUTHORIZED
+            - FORBIDDEN
             - UNSUPPORTED_MEDIA_TYPE
             - METHOD_NOT_ALLOWED
             - ENDPOINT_NOT_FOUND
@@ -149,6 +231,30 @@ components:
   responses:
     BadRequest:
       description: Validation failed, malformed JSON or an invalid path value (code VALIDATION_FAILED, MALFORMED_JSON or INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Unauthorized:
+      description: No valid credential (missing or invalid token or internal key) (code UNAUTHORIZED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: The credential is valid but not allowed here (code FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MethodNotAllowed:
+      description: HTTP method not supported for this URL (code METHOD_NOT_ALLOWED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    UnsupportedMediaType:
+      description: Body must be application/json (code UNSUPPORTED_MEDIA_TYPE)
       content:
         application/json:
           schema:

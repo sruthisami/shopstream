@@ -4,7 +4,7 @@ import com.shopstream.productservice.docs.BadRequestResponse;
 import com.shopstream.productservice.docs.ConflictResponse;
 import com.shopstream.productservice.docs.NotFoundResponse;
 import com.shopstream.productservice.dto.CreateCategoryRequest;
-import com.shopstream.productservice.model.Category;
+import com.shopstream.productservice.dto.CategoryResponse;
 import com.shopstream.productservice.service.CategoryService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -36,7 +36,7 @@ public class CategoryController {
     @Operation(summary = "List all categories")
     @ApiResponse(responseCode = "200", description = "All categories")
     @GetMapping
-    public List<Category> getCategories() {
+    public List<CategoryResponse> getCategories() {
         return categoryService.getAllCategories();
     }
 
@@ -46,7 +46,7 @@ public class CategoryController {
     @ConflictResponse(description = "Category name already exists")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public Category createCategory(@Valid @RequestBody CreateCategoryRequest request) {        return categoryService.createCategory(request);
+    public CategoryResponse createCategory(@Valid @RequestBody CreateCategoryRequest request) {        return categoryService.createCategory(request);
     }
 
     @Operation(summary = "Delete a category")

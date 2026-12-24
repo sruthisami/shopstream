@@ -50,8 +50,4 @@ public class InventoryItem {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
-
-    public void updateAvailableQuantity(int quantity) {
-        this.availableQuantity = quantity;
-    }
 }

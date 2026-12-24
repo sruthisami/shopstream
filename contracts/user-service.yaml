@@ -13,6 +13,7 @@ paths:
     post:
       tags: [Auth]
       summary: Register a new user
+      security: []
       description: Creates a user with the USER role. The client cannot choose the role.
       requestBody:
         required: true
@@ -35,10 +36,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /auth/login:
     post:
       tags: [Auth]
       summary: Log in
+      security: []
       description: >
         Checks the credentials and returns a signed JWT. An unknown email and a
         wrong password return the same 401, so attackers cannot discover which
@@ -64,6 +70,10 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ApiError'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /users/me:
     get:
       tags: [Users]
@@ -79,6 +89,8 @@ paths:
                 $ref: '#/components/schemas/UserResponse'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
     put:
       tags: [Users]
       summary: Update the logged-in user's profile
@@ -102,6 +114,10 @@ paths:
           $ref: '#/components/responses/ValidationError'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
   /users:
     get:
       tags: [Users]
@@ -133,12 +149,21 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '405':
+          $ref: '#/components/responses/MethodNotAllowed'
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+      description: RS256 JWT from POST /auth/login (iss shopstream-user-service, aud shopstream)
+    internalKey:
+      type: apiKey
+      in: header
+      name: X-Internal-Key
   schemas:
     RegisterRequest:
       type: object
@@ -275,6 +300,24 @@ components:
             $ref: '#/components/schemas/ApiError'
     Forbidden:
       description: The logged-in user's role is not allowed (code FORBIDDEN)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    BadRequest:
+      description: A query parameter has an invalid value (code INVALID_PARAMETER)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    MethodNotAllowed:
+      description: HTTP method not supported for this URL (code METHOD_NOT_ALLOWED)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    UnsupportedMediaType:
+      description: Body must be application/json (code UNSUPPORTED_MEDIA_TYPE)
       content:
         application/json:
           schema:

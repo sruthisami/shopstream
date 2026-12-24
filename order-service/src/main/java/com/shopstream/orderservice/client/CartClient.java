@@ -12,10 +12,10 @@ import java.util.UUID;
 @FeignClient(name = "cart", url = "${app.services.cart.url}")
 public interface CartClient {
 
-    @GetMapping("/carts/{userId}")
+    @GetMapping("/internal/carts/{userId}")
     CartDto getCart(@PathVariable("userId") UUID userId);
 
-    @DeleteMapping("/carts/{userId}")
+    @DeleteMapping("/internal/carts/{userId}")
     void clearCart(@PathVariable("userId") UUID userId);
 
     @JsonIgnoreProperties(ignoreUnknown = true)

@@ -17,6 +17,7 @@ import com.shopstream.orderservice.exception.CartEmptyException;
 import com.shopstream.orderservice.exception.DownstreamHttpException;
 import com.shopstream.orderservice.exception.InsufficientStockException;
 import com.shopstream.orderservice.exception.OrderNotFoundException;
+import com.shopstream.orderservice.exception.OrderTotalTooLargeException;
 import com.shopstream.orderservice.exception.ProductUnavailableException;
 import com.shopstream.orderservice.repository.OrderRepository;
 import com.shopstream.orderservice.service.OrderWriter.PendingOrder;
@@ -28,6 +29,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -36,6 +38,7 @@ import java.util.UUID;
 public class OrderService {
 
     private static final Logger log = LoggerFactory.getLogger(OrderService.class);
+    private static final BigDecimal MAX_ORDER_TOTAL = new BigDecimal("10000000");
 
     private final OrderRepository orderRepository;
     private final OrderWriter orderWriter;
@@ -55,9 +58,11 @@ public class OrderService {
         this.paymentClient = paymentClient;
     }
 
+    // An order that belongs to someone else answers 404, so its existence is not revealed.
     @Transactional(readOnly = true)
-    public OrderResponse getOrder(UUID orderId) {
+    public OrderResponse getOrder(UUID orderId, UUID userId) {
         return orderRepository.findById(orderId)
+                .filter(order -> order.getUserId().equals(userId))
                 .map(OrderResponse::from)
                 .orElseThrow(() -> new OrderNotFoundException(orderId));
     }
@@ -80,6 +85,7 @@ public class OrderService {
         }
 
         List<OrderLine> lines = priceLines(cart);
+        requireTotalWithinLimit(lines);
         List<OrderLine> reserved = reserveAll(lines);
 
         PendingOrder pending;
@@ -130,6 +136,16 @@ public class OrderService {
             }
         }
         return lines;
+    }
+
+    // Payment rejects amounts above this, so refuse before anything is reserved.
+    private void requireTotalWithinLimit(List<OrderLine> lines) {
+        BigDecimal total = lines.stream()
+                .map(line -> line.unitPrice().multiply(BigDecimal.valueOf(line.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (total.compareTo(MAX_ORDER_TOTAL) > 0) {
+            throw new OrderTotalTooLargeException(total, MAX_ORDER_TOTAL);
+        }
     }
 
     private List<OrderLine> reserveAll(List<OrderLine> lines) {

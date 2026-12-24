@@ -1,5 +1,6 @@
 package com.shopstream.productservice.service;
 
+import com.shopstream.productservice.dto.CategoryResponse;
 import com.shopstream.productservice.dto.CreateCategoryRequest;
 import com.shopstream.productservice.exception.CategoryInUseException;
 import com.shopstream.productservice.exception.CategoryNotFoundException;
@@ -23,16 +24,16 @@ public class CategoryService {
         this.productRepository = productRepository;
     }
 
-    public List<Category> getAllCategories() {
-        return categoryRepository.findAll();
+    public List<CategoryResponse> getAllCategories() {
+        return categoryRepository.findAll().stream().map(CategoryResponse::from).toList();
     }
 
-    public Category createCategory(CreateCategoryRequest request) {
+    public CategoryResponse createCategory(CreateCategoryRequest request) {
         if (categoryRepository.existsByName(request.name())) {
             throw new DuplicateCategoryException(request.name());
         }
         try {
-            return categoryRepository.saveAndFlush(new Category(request.name()));
+            return CategoryResponse.from(categoryRepository.saveAndFlush(new Category(request.name())));
         } catch (DataIntegrityViolationException e) {
             // Lost a race with a concurrent request: the unique constraint on name rejected the insert.
             throw new DuplicateCategoryException(request.name());
