@@ -13,7 +13,58 @@ spring:
               uri: ${USER_SERVICE_URL:http://localhost:8081}
               predicates:
                 - Path=/auth/**
-            - id: product-products
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: user-users
+              uri: ${USER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/users/**
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: product-read
               uri: ${PRODUCT_SERVICE_URL:http://localhost:8080}
               predicates:
-                - Path=/products/**
+                - Path=/products/**,/categories/**
+                - Method=GET
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: product-write
+              uri: ${PRODUCT_SERVICE_URL:http://localhost:8080}
+              predicates:
+                - Path=/products/**,/categories/**
+                - Method=POST,PUT,DELETE
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: inventory-read
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/inventory/{productId}
+                - Method=GET
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: inventory-write
+              uri: ${INVENTORY_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/inventory/{productId}
+                - Method=PUT
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: cart-me
+              uri: ${CART_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/carts/me/**
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
+
+            - id: orders
+              uri: ${ORDER_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/orders/**
+              filters:
+                - RemoveRequestHeader=X-Internal-Key
