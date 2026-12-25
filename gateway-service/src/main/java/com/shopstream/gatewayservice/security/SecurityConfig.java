@@ -58,14 +58,18 @@ public class SecurityConfig {
 
     @Bean
     @Order(2)
-    SecurityFilterChain protectedChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain protectedChain(HttpSecurity http, JsonAuthenticationEntryPoint entryPoint)
+            throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .anyRequest().authenticated())
-                .oauth2ResourceServer(o -> o.jwt(Customizer.withDefaults()));
+                .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint))
+                .oauth2ResourceServer(o -> o
+                        .jwt(Customizer.withDefaults())
+                        .authenticationEntryPoint(entryPoint));
         return http.build();
     }
 

@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: gateway-service
+  http:
+    clients:
+      connect-timeout: 2s
+      read-timeout: 60s
   cloud:
     gateway:
       server:
