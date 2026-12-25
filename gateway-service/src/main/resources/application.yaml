@@ -68,3 +68,9 @@ spring:
                 - Path=/orders/**
               filters:
                 - RemoveRequestHeader=X-Internal-Key
+
+shopstream:
+  security:
+    public-key-file: ${JWT_PUBLIC_KEY_FILE:}
+    issuer: shopstream-user-service
+    audience: shopstream
